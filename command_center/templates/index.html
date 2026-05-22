@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sysadmin Remote Command Center</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background-color: #121212; color: #e0e0e0; font-family: system-ui, sans-serif; }
+        .card-custom { border: 1px solid #2d2d2d; border-radius: 12px; background-color: #1e1e1e !important; position: relative; }
+        .card-action { transition: transform 0.2s, box-shadow 0.2s, opacity 0.3s; }
+        .card-action:hover { transform: translateY(-3px); box-shadow: 0 6px 20px rgba(0,0,0,0.4); }
+        .btn-delete-card { position: absolute; top: 10px; right: 12px; background: none; border: none; color: #666; font-size: 1.2rem; cursor: pointer; padding: 0; line-height: 1; transition: color 0.2s; }
+        .btn-delete-card:hover { color: #ff4a4a; }
+        .terminal-box { background-color: #0c0c0c; color: #39ff14; font-family: 'Courier New', Courier, monospace; border-radius: 8px; min-height: 180px; max-height: 350px; overflow-y: auto; white-space: pre-wrap; padding: 15px; border: 1px solid #2d2d2d; }
+        .form-control { background-color: #2d2d2d !important; border: 1px solid #444 !important; color: #fff !important; }
+        .form-control::placeholder { color: #888; }
+        .badge { background-color: #3a3a3a !important; color: #fff; }
+        .progress { background-color: #2d2d2d; height: 10px; border-radius: 6px; }
+    </style>
+</head>
+<body>
+
+<div class="container py-5">
+    <div class="row">
+        
+        <div class="col-lg-7 mb-4">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h2 class="fw-bold text-white m-0">🖥️ Control Center</h2>
+                <button onclick="purgeAllMacros()" class="btn btn-sm btn-outline-danger fw-bold">💥 Clear All Macros</button>
+            </div>
+            
+            <div class="row row-cols-1 row-cols-md-2 g-3" id="macroCardsContainer">
+                {% for cmd in commands %}
+                <div class="col" id="card-wrapper-{{ cmd.id }}">
+                    <div class="card h-100 card-custom card-action">
+                        <button onclick="deleteCard('{{ cmd.id }}')" class="btn-delete-card" title="Delete Shortcut">&times;</button>
+                        <div class="card-body d-flex flex-column justify-content-between">
+                            <div>
+                                <span class="badge mb-2">{{ cmd.category }}</span>
+                                <h5 class="card-title fw-bold text-white pe-3">{{ cmd.name }}</h5>
+                                <p class="text-muted small mb-2">{{ cmd.description }}</p>
+                                <code class="text-info bg-dark px-2 py-1 rounded d-block small mb-3 border border-secondary text-truncate" title="{{ cmd.command }}">
+                                    {{ cmd.command }}
+                                </code>
+                            </div>
+                            <button onclick="executeCommand('{{ cmd.id }}')" class="btn btn-primary w-100 fw-bold">
+                                Trigger Action
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="col-lg-5">
+            <div class="position-sticky" style="top: 20px;">
+                
+                <h3 class="fw-bold mb-3 text-white">📊 Local Telemetry</h3>
+                <div class="card card-custom p-3 mb-4">
+                    <div class="row text-center">
+                        <div class="col-6 border-end border-secondary">
+                            <span class="small text-muted d-block uppercase fw-bold">CPU UTILITY</span>
+                            <h4 class="fw-bold my-1 text-info" id="cpuLabel">0%</h4>
+                            <div class="progress mx-2">
+                                <div id="cpuBar" class="progress-bar bg-info" role="progressbar" style="width: 0%"></div>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <span class="small text-muted d-block uppercase fw-bold">RAM LOAD</span>
+                            <h4 class="fw-bold my-1 text-warning" id="ramLabel">0%</h4>
+                            <div class="progress mx-2">
+                                <div id="ramBar" class="progress-bar bg-warning" role="progressbar" style="width: 0%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <h3 class="fw-bold mb-3 text-white">📟 Shell Console</h3>
+                <div class="card card-custom mb-4">
+                    <div class="card-header bg-dark text-light border-secondary d-flex justify-content-between align-items-center py-2">
+                        <span class="small text-muted">STDOUT / STDERR</span>
+                        <button onclick="clearConsole()" class="btn btn-sm btn-outline-light py-0 px-2" style="font-size: 0.8rem;">Clear</button>
+                    </div>
+                    <div class="card-body p-0">
+                        <div id="terminal" class="terminal-box">Console engine ready...</div>
+                    </div>
+                </div>
+
+                <div class="card card-custom p-3 mb-2" style="border-left: 4px solid #0d6efd;">
+                    <h6 class="fw-bold text-white mb-1">🌐 Ping Network Node</h6>
+                    <div class="input-group">
+                        <input type="text" id="networkTarget" class="form-control form-control-sm" placeholder="Target IP or hostname...">
+                        <button onclick="runLiveDiagnostic()" class="btn btn-sm btn-primary fw-bold">Ping</button>
+                    </div>
+                </div>
+
+                <div class="card card-custom p-3 mb-2" style="border-left: 4px solid #20c997;">
+                    <h6 class="fw-bold text-white mb-1">🔍 IP to MAC Finder (ARP)</h6>
+                    <div class="input-group">
+                        <input type="text" id="ipLookupTarget" class="form-control form-control-sm" placeholder="Enter target network IP (e.g., 192.168.1.50)">
+                        <button onclick="findMacAddress()" class="btn btn-sm btn-success fw-bold">Find MAC</button>
+                    </div>
+                </div>
+
+                <div class="card card-custom p-3 mb-4" style="border-left: 4px solid #fd7e14;">
+                    <h6 class="fw-bold text-white mb-1">🔌 Wake-on-LAN (WOL)</h6>
+                    <div class="input-group">
+                        <input type="text" id="macTarget" class="form-control form-control-sm" placeholder="Target MAC (e.g., AA:BB:CC:DD:EE:FF)">
+                        <button onclick="triggerWakeOnLan()" class="btn btn-sm btn-warning fw-bold text-dark">Wake Host</button>
+                    </div>
+                </div>
+
+                <div class="card card-custom p-4">
+                    <h5 class="fw-bold mb-3 text-white">➕ Add Macro Card</h5>
+                    <form action="/add" method="POST">
+                        <div class="row g-2 mb-2">
+                            <div class="col-md-7">
+                                <input type="text" class="form-control form-control-sm" name="name" placeholder="Action Name" required>
+                            </div>
+                            <div class="col-md-5">
+                                <input type="text" class="form-control form-control-sm" name="category" placeholder="Category">
+                            </div>
+                        </div>
+                        <div class="mb-2">
+                            <input type="text" class="form-control form-control-sm" name="command" placeholder="System Command / Script Payload" required>
+                        </div>
+                        <div class="mb-3">
+                            <input type="text" class="form-control form-control-sm" name="description" placeholder="Brief explanation...">
+                        </div>
+                        <button type="submit" class="btn btn-success btn-sm w-100 fw-bold">Save to Control Panel</button>
+                    </form>
+                </div>
+
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script>
+// NEW BACKGROUND ENGINE: FETCH STATS AUTOMATICALLY EVERY 2 SECONDS
+function updateTelemetry() {
+    fetch('/stats')
+        .then(res => res.json())
+        .then(data => {
+            if (data.status === 'success') {
+                document.getElementById('cpuLabel').innerText = data.cpu + '%';
+                document.getElementById('cpuBar').style.width = data.cpu + '%';
+                document.getElementById('ramLabel').innerText = data.ram + '%';
+                document.getElementById('ramBar').style.width = data.ram + '%';
+            }
+        }).catch(err => console.log("Telemetry link down: ", err));
+}
+setInterval(updateTelemetry, 2000); // Loops infinite execution thread every 2 seconds
+updateTelemetry(); // Initial fire load
+
+function executeCommand(commandId) {
+    const terminal = document.getElementById('terminal');
+    terminal.innerText = `[Running] Sending target payload execution request...\n`;
+    terminal.style.color = "#39ff14";
+
+    fetch(`/run/${commandId}`, { method: 'POST' })
+        .then(response => response.json())
+        .then(data => {
+            terminal.innerText = data.output;
+            if (data.status !== 'success') terminal.style.color = "#ff4a4a";
+        })
+        .catch(err => {
+            terminal.innerText = `Communication Failure:\n${err}`;
+            terminal.style.color = "#ff4a4a";
+        });
+}
+
+function deleteCard(commandId) {
+    if (!confirm("Are you sure you want to remove this macro card configuration?")) return;
+
+    fetch(`/delete/${commandId}`, { method: 'POST' })
+        .then(response => response.json())
+        .then(data => {
+            if (data.status === 'success') {
+                const element = document.getElementById(`card-wrapper-${commandId}`);
+                if (element) {
+                    element.style.opacity = '0';
+                    setTimeout(() => element.remove(), 300);
+                }
+            }
+        });
+}
+
+// NEW FUNCTION: PURGE ALL SHORTCUT DATA
+function purgeAllMacros() {
+    if (!confirm("⚠️ CRITICAL ACTION: This will completely destroy all macro configuration shortcuts permanently. Proceed?")) return;
+    
+    fetch('/delete-all', { method: 'POST' })
+        .then(res => res.json())
+        .then(data => {
+            if (data.status === 'success') {
+                document.getElementById('macroCardsContainer').innerHTML = ''; // Instantly clears out layout panels
+            } else {
+                alert("Purge runtime exception occurred.");
+            }
+        });
+}
+
+function runLiveDiagnostic() {
+    const targetValue = document.getElementById('networkTarget').value;
+    const terminal = document.getElementById('terminal');
+    if (!targetValue) return alert("Enter target IP!");
+    
+    terminal.innerText = `[Testing] Pinging ${targetValue} natively...\n`;
+    terminal.style.color = "#39ff14";
+
+    fetch('/diagnose', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ target: targetValue })
+    })
+    .then(response => response.json())
+    .then(data => { terminal.innerText = data.output; })
+    .catch(err => { terminal.innerText = `Error: ${err}`; });
+}
+
+function findMacAddress() {
+    const ipValue = document.getElementById('ipLookupTarget').value;
+    const terminal = document.getElementById('terminal');
+    if (!ipValue) return alert("Please enter a local target IP address!");
+
+    terminal.innerText = `[ARP] Resolving physical hardware mapping layer entries for host node ${ipValue}...\n`;
+    terminal.style.color = "#39ff14";
+
+    fetch('/remote/get-mac', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ip: ipValue })
+    })
+    .then(response => response.json())
+    .then(data => {
+        terminal.innerText = data.output;
+        if (data.status === 'success') {
+            document.getElementById('macTarget').value = data.mac;
+        } else {
+            terminal.style.color = "#ff4a4a";
+        }
+    })
+    .catch(err => { terminal.innerText = `Resolution Interface Error: ${err}`; });
+}
+
+function triggerWakeOnLan() {
+    const macValue = document.getElementById('macTarget').value;
+    const terminal = document.getElementById('terminal');
+    if (!macValue) return alert("Enter target MAC address!");
+
+    terminal.innerText = `[WOL] Broadcasting magic packet framing to target ${macValue}...\n`;
+    terminal.style.color = "#39ff14";
+
+    fetch('/remote/wake', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mac: macValue })
+    })
+    .then(response => response.json())
+    .then(data => {
+        terminal.innerText = data.output;
+        if (data.status !== 'success') terminal.style.color = "#ff4a4a";
+    })
+    .catch(err => { terminal.innerText = `WOL Interface Error: ${err}`; });
+}
+
+function clearConsole() {
+    document.getElementById('terminal').innerText = "Console cleared. Waiting for input...";
+    document.getElementById('terminal').style.color = "#39ff14";
+}
+</script>
+</body>
+</html>

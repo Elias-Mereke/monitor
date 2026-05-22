@@ -1,0 +1,23 @@
+[
+    {
+        "id": "ping_gateway",
+        "name": "⚡ Ping Default Gateway",
+        "category": "Network",
+        "command": "ping 1.1.1.1 -n 3",
+        "description": "Checks local and external network connectivity."
+    },
+    {
+        "id": "flush_dns",
+        "name": "🧹 Flush Local DNS Cache",
+        "category": "Sysadmin",
+        "command": "ipconfig /flushdns",
+        "description": "Clears the Windows DNS resolver cache."
+    },
+    {
+        "id": "sys_info",
+        "name": "📊 Get System Info Summary",
+        "category": "Diagnostics",
+        "command": "powershell -Command \"Get-ComputerInfo | Select-Object OsName, OsVersion, CsProcessors\"",
+        "description": "Uses PowerShell to fetch host specifications."
+    }
+]
